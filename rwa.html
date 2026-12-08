@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RWA 實體資產碎片化模擬交易所 (多人即時大廳版)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts Noto Sans TC & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col lg:flex-row">
+
+    <!-- ==================== 左側個人與操作面板 (對應手繪草圖左側) ==================== -->
+    <aside class="w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-6 flex flex-col justify-between shadow-sm z-20 flex-shrink-0">
+        <div class="space-y-5">
+            <!-- 1. 圓形頭像 + 暱稱 + 隨機虛擬編號 -->
+            <div class="flex flex-col items-center text-center pt-1">
+                <div class="relative group">
+                    <div id="avatarCircle" class="w-24 h-24 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 p-1 shadow-md">
+                        <div class="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
+                            <svg class="w-14 h-14 text-blue-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <span class="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full" title="已連線至即時多人大廳"></span>
+                </div>
+                <div class="mt-3 flex flex-col items-center gap-1">
+                    <span id="playerNicknameDisplay" class="font-black text-slate-800 text-base">尚未登入</span>
+                    <span id="playerVirtualIdDisplay" class="px-2.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs font-mono font-bold">#RWA-0000</span>
+                </div>
+                <div class="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span>目前在線：<strong id="onlineCountSidebar">1</strong> 人</span>
+                </div>
+            </div>
+
+            <!-- 2. 現金餘額框 (草圖: $= ) -->
+            <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 shadow-inner">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">可用資金餘額</span>
+                    <button onclick="topUpCash()" class="text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                        + 儲值 $500
+                    </button>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span class="text-2xl font-black text-slate-700">$ =</span>
+                    <span id="cashBalanceDisplay" class="text-3xl font-black text-emerald-600 tracking-tight">2,000</span>
+                    <span class="text-xs font-medium text-slate-400 ml-1">TWD</span>
+                </div>
+            </div>
+
+            <!-- 3. 賣家 + 按鈕 (草圖: 賣家 + ) -->
+            <button onclick="openSellerModal()" 
+                class="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-lg rounded-2xl shadow-md hover:shadow-lg transform active:scale-[0.98] transition flex items-center justify-center gap-2.5 cursor-pointer">
+                <span>賣家</span>
+                <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center text-xl leading-none font-black">+</span>
+            </button>
+            <p class="text-[11px] text-center text-slate-400 -mt-3">上架商品並即時同步給全大廳買家</p>
+
+            <!-- 4. 代幣數總覽面板 (草圖: 代幣數 ) -->
+            <div class="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-bold text-slate-800 flex items-center gap-1.5">
+                        <svg class="w-5 h-5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-1H8v-2h1V9H8V7h1V6h2v1h1v2h-1v1h1v2h-1v1z"/>
+                        </svg>
+                        我的代幣數
+                    </span>
+                    <span id="totalTokensBadge" class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">0 枚</span>
+                </div>
+                
+                <div class="flex items-baseline justify-between text-xs text-slate-500 pb-3 border-b border-slate-100">
+                    <span>持倉總市值</span>
+                    <span id="portfolioValueDisplay" class="font-bold text-slate-800 text-sm">$0</span>
+                </div>
+
+                <!-- 持有代幣迷你清單 -->
+                <div id="sidebarHoldingsList" class="mt-3 space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <p class="text-xs text-slate-400 text-center py-3">尚未持有任何資產代幣</p>
+                </div>
+
+                <button onclick="switchTab('portfolio')" class="mt-3 w-full py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                    管理資產 / 兌換實體 &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- 底部大廳房間資訊 -->
+        <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+            <span>大廳房號：<strong id="roomCodeFooter" class="text-slate-600 font-mono">MAIN</strong></span>
+            <button onclick="openInviteModal()" class="text-blue-600 hover:text-blue-700 font-bold underline transition cursor-pointer">顯示 QR Code</button>
+        </div>
+    </aside>
+
+    <!-- ==================== 右側主區域 (對應手繪草圖右側) ==================== -->
+    <main class="flex-1 flex flex-col min-w-0">
+        
+        <!-- 1. 網頁頁頭 (草圖右上角橫幅: 網頁頁頭) -->
+        <header class="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-10 shadow-sm">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-1 bg-blue-600 text-white text-xs font-black rounded-lg tracking-wider">RWA LIVE</span>
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">多人即時 RWA 模擬交易大廳</h1>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">所有玩家上架的商品與買賣動態即時同步！集滿 100% 代幣即可兌換實體商品。</p>
+                </div>
+
+                <!-- 右上功能按鈕區：QR Code 邀請、市場波動 & 分頁切換 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openInviteModal()" 
+                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-sm">
+                        <span>📱 邀請多人 (QR Code)</span>
+                    </button>
+
+                    <button onclick="simulateMarketFluctuation()" 
+                        class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center gap-1 transition cursor-pointer shadow-sm"
+                        title="模擬全場市場供需波動">
+                        <span>📈 市場波動</span>
+                    </button>
+
+                    <div class="bg-slate-100 p-1 rounded-xl flex items-center">
+                        <button id="tab-hall" onclick="switchTab('hall')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition cursor-pointer">
+                            交易大廳
+                        </button>
+                        <button id="tab-portfolio" onclick="switchTab('portfolio')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1">
+                            我的資產
+                            <span id="redeemableCountBadge" class="hidden px-1.5 py-0.2 bg-emerald-500 text-white text-[10px] rounded-full">!</span>
+                        </button>
+                        <button id="tab-history" onclick="switchTab('history')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                            全場動態
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 即時全場交易播報條 -->
+        <div class="bg-slate-900 text-white px-6 py-2 text-xs flex items-center gap-3 overflow-hidden">
+            <span class="px-2 py-0.5 bg-rose-500 text-white font-black rounded text-[10px] tracking-wider flex-shrink-0">LIVE 播報</span>
+            <div id="liveTickerText" class="truncate text-slate-200 font-medium">正在連線至多人即時交易大廳...</div>
+        </div>
+
+        <!-- 2. 主內容區 -->
+        <div class="flex-1 p-5 sm:p-6 max-w-7xl w-full mx-auto">
+
+            <!-- ========== 分頁 A：交易大廳 (草圖多卡片網格) ========== -->
+            <section id="view-hall" class="space-y-5">
+                <!-- 搜尋與分類篩選列 -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="categoryFilters">
+                        <button onclick="setCategory('全部')" class="cat-btn active px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition cursor-pointer whitespace-nowrap">全部資產</button>
+                        <button onclick="setCategory('明星小卡')" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap">🌟 明星小卡</button>
+                        <button onclick="setCategory('限量球鞋')" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap">👟 限量球鞋</button>
+                        <button onclick="setCategory('潮流公仔')" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap">🧸 潮流公仔</button>
+                        <button onclick="setCategory('精品收藏')" class="cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap">⌚ 精品收藏</button>
+                    </div>
+
+                    <div class="relative w-full sm:w-64">
+                        <input id="searchInput" type="text" oninput="renderHall()" placeholder="搜尋商品名稱、賣家暱稱或編號..." 
+                            class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- 商品卡片網格 (對應草圖: 方形圖片 + 名稱 + 市價=$ + 代幣數=XX) -->
+                <div id="assetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    <!-- 由 JavaScript 動態渲染卡片 -->
+                </div>
+            </section>
+
+            <!-- ========== 分頁 B：我的資產庫與實體兌換 ========== -->
+            <section id="view-portfolio" class="hidden space-y-6">
+                <!-- 資產摘要卡 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">持有 RWA 代幣總估值</p>
+                        <p id="portTotalVal" class="text-2xl font-black text-slate-900 mt-1">$0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">可立即兌換實體商品數 (集滿 100%)</p>
+                        <p id="portRedeemableCount" class="text-2xl font-black text-emerald-600 mt-1">0 件</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500">已領取實體收藏品</p>
+                        <p id="portRedeemedCount" class="text-2xl font-black text-indigo-600 mt-1">0 件</p>
+                    </div>
+                </div>
+
+                <!-- 我持有的代幣清單 -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                        <span>🪙 我持有的碎片化代幣</span>
+                        <span class="text-xs font-normal text-slate-500">(集滿該商品 100% 代幣即可銷毀代幣並兌換實體商品)</span>
+                    </h2>
+                    <div id="portfolioHoldingsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- 動態生成 -->
+                    </div>
+                </div>
+
+                <!-- 已兌換的實體收藏庫 -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <h2 class="text-base font-bold text-slate-900 mb-4">📦 我的實體收藏保險箱 (已完成 100% RWA 實體交割)</h2>
+                    <div id="redeemedVaultGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- 動態生成 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========== 分頁 C：全場交易紀錄 ========== -->
+            <section id="view-history" class="hidden">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <h2 class="font-bold text-slate-900">📜 全大廳即時交易與鑄造紀錄</h2>
+                        <span class="text-xs text-slate-400">所有連線玩家的鑄造、買入、賣出與實體兌換都會即時記錄</span>
+                    </div>
+                    <div class="divide-y divide-slate-100" id="historyList">
+                        <!-- 動態生成 -->
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ==================== 彈窗 0：首次進入身分登入與隨機虛擬編號配發 ==================== -->
+    <div id="welcomeModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center space-y-5">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-3xl shadow-lg">
+                🪙
+            </div>
+            <div>
+                <span class="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-black rounded-full">多人即時模擬交易大廳</span>
+                <h2 class="text-2xl font-black text-slate-900 mt-2">歡迎加入 RWA 交易所</h2>
+                <p class="text-xs text-slate-500 mt-1">請輸入你的專屬暱稱，系統將自動為你配發一組「隨機虛擬編號」與 $2,000 初始模擬資金！</p>
+            </div>
+
+            <form onsubmit="handleJoinLobby(event)" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">你的玩家暱稱</label>
+                    <input id="joinNicknameInput" type="text" maxlength="16" required placeholder="例如：小美、阿哲、CardKing..." 
+                        class="w-full px-4 py-3 text-base font-bold border-2 border-slate-200 rounded-2xl focus:outline-none focus:border-blue-600 transition">
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-3.5 text-xs text-slate-600 space-y-1 border border-slate-100">
+                    <p>✨ <strong>系統將自動配發：</strong></p>
+                    <p>• 專屬虛擬編號：<span class="font-mono font-bold text-blue-600">#RWA-XXXX (隨機生成)</span></p>
+                    <p>• 初始可用資金：<span class="font-bold text-emerald-600">$2,000 TWD</span></p>
+                </div>
+                <button type="submit" id="joinSubmitBtn" class="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm rounded-2xl shadow-lg transition cursor-pointer">
+                    領取虛擬編號並進入交易大廳 &rarr;
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 3：QR Code 邀請與在線玩家名單 ==================== -->
+    <div id="inviteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-lg font-black text-slate-900">📱 邀請大家一起加入交易</h3>
+                    <p class="text-xs text-slate-500">掃描 QR Code 即可進入同一個即時大廳</p>
+                </div>
+                <button onclick="closeInviteModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">✕</button>
+            </div>
+
+            <!-- QR Code 顯示區 -->
+            <div class="flex flex-col items-center bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                    <img id="qrCodeImg" src="" alt="大廳 QR Code" class="w-44 h-44 object-contain">
+                </div>
+                <p class="text-xs font-bold text-slate-700 mt-3">大廳代碼：<span id="inviteRoomCode" class="font-mono text-blue-600">MAIN</span></p>
+                <div class="mt-3 flex items-center gap-2 w-full">
+                    <input id="shareUrlInput" type="text" readonly class="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl text-slate-600 font-mono">
+                    <button onclick="copyInviteLink()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer whitespace-nowrap">
+                        複製連結
+                    </button>
+                </div>
+            </div>
+
+            <!-- 目前在線玩家列表 -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-700">🟢 目前大廳在線玩家 (<span id="onlineModalCount">1</span> 人)</span>
+                </div>
+                <div id="onlinePlayersList" class="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    <!-- 動態渲染在線玩家 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 1：賣家上架鑄造 RWA 代幣 (賣家 +) ==================== -->
+    <div id="sellerModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white z-10">
+                <div>
+                    <h3 class="text-lg font-black text-slate-900">賣家上架 • 實體資產代幣化</h3>
+                    <p class="text-xs text-slate-500">上架後全大廳玩家都能即時看到並購買你的代幣！</p>
+                </div>
+                <button onclick="closeSellerModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">✕</button>
+            </div>
+
+            <form id="sellerForm" onsubmit="handleCreateAsset(event)" class="p-6 space-y-4">
+                <!-- 商品照片上傳與快速範例 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">1. 商品實體照片 (自動壓縮最佳化)</label>
+                    <div class="flex items-center gap-4">
+                        <div class="w-24 h-24 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                            <img id="previewImg" src="https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=400&q=80" alt="預覽" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex-1 space-y-2">
+                            <label class="inline-block px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer transition">
+                                📁 拍照或選擇商品圖片
+                                <input type="file" accept="image/*" onchange="handleImageUpload(event)" class="hidden">
+                            </label>
+                            <div class="flex flex-wrap gap-1.5">
+                                <span class="text-[11px] text-slate-400 w-full">或點擊快速套用示意圖：</span>
+                                <button type="button" onclick="setPresetImage('https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=400&q=80', '明星小卡')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">🌟 明星小卡</button>
+                                <button type="button" onclick="setPresetImage('https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=400&q=80', '限量球鞋')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">👟 限量球鞋</button>
+                                <button type="button" onclick="setPresetImage('https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=400&q=80', '潮流公仔')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">🧸 潮流公仔</button>
+                                <button type="button" onclick="setPresetImage('https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=400&q=80', '精品收藏')" class="text-[11px] px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer">⌚ 精品手錶</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 商品名稱與分類 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">2. 商品名稱</label>
+                        <input id="newAssetName" type="text" required placeholder="例如：限定簽名明星小卡" 
+                            class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">資產分類</label>
+                        <select id="newAssetCategory" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                            <option value="明星小卡">🌟 明星小卡</option>
+                            <option value="限量球鞋">👟 限量球鞋</option>
+                            <option value="潮流公仔">🧸 潮流公仔</option>
+                            <option value="精品收藏">⌚ 精品收藏</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 市價與代幣切割計算 (核心功能) -->
+                <div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-blue-900">3. RWA 代幣切割設定</span>
+                        <span class="text-[11px] text-blue-600 font-medium">市價 = 單枚價格 × 發行代幣數</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">商品總市價 ($)</label>
+                            <input id="newMarketValue" type="number" min="10" step="1" value="200" required oninput="recalcTokens('market')"
+                                class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">單枚代幣價 ($)</label>
+                            <input id="newTokenPrice" type="number" min="1" step="0.1" value="10" required oninput="recalcTokens('price')"
+                                class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">發行代幣總數</label>
+                            <input id="newTotalTokens" type="number" min="2" max="1000" step="1" value="20" required oninput="recalcTokens('supply')"
+                                class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <p id="tokenFormulaHint" class="text-xs text-blue-800 font-medium bg-white/80 px-3 py-1.5 rounded-lg">
+                        💡 總價值 <strong>$200</strong> 將分割為 <strong>20 枚</strong>代幣，每枚 <strong>$10</strong>（每枚代表 5.0% 所有權）。
+                    </p>
+                </div>
+
+                <!-- 賣家發行模式 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">4. 上架方式</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <label class="border border-slate-200 rounded-xl p-3 flex items-start gap-2 cursor-pointer hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/40">
+                            <input type="radio" name="listingMode" value="market" checked class="mt-0.5">
+                            <div>
+                                <span class="font-bold text-slate-800 block">全數公開發售 (IPO)</span>
+                                <span class="text-slate-500 text-[11px]">100% 代幣放入交易大廳，其他玩家購買時你會直接收到現金！</span>
+                            </div>
+                        </label>
+                        <label class="border border-slate-200 rounded-xl p-3 flex items-start gap-2 cursor-pointer hover:bg-slate-50 has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50/40">
+                            <input type="radio" name="listingMode" value="keepHalf" class="mt-0.5">
+                            <div>
+                                <span class="font-bold text-slate-800 block">自留 50% + 發售 50%</span>
+                                <span class="text-slate-500 text-[11px]">自己保留一半代幣（可後續賣出或互換），另一半上架販售。</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeSellerModal()" class="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer">取消</button>
+                    <button type="submit" id="createAssetSubmitBtn" class="px-6 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md cursor-pointer">
+                        確認鑄造並上架大廳
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗 2：交易操作彈窗 (買入 / 賣出 / 代幣互換) ==================== -->
+    <div id="tradeModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <!-- 彈窗頂部商品資訊 -->
+            <div class="p-5 bg-slate-50 border-b border-slate-200 flex items-center gap-3.5">
+                <img id="tradeAssetImg" src="" alt="" class="w-16 h-16 rounded-2xl object-cover border border-slate-200 bg-white">
+                <div class="flex-1 min-w-0">
+                    <span id="tradeAssetCat" class="text-[10px] font-bold px-2 py-0.5 bg-blue-100 text-blue-700 rounded-md">分類</span>
+                    <h3 id="tradeAssetTitle" class="font-black text-slate-900 text-base truncate mt-0.5">商品名稱</h3>
+                    <p id="tradeAssetMeta" class="text-xs text-slate-500">市價 $200 • 單枚 $10</p>
+                </div>
+                <button onclick="closeTradeModal()" class="w-8 h-8 rounded-full bg-white hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer">✕</button>
+            </div>
+
+            <!-- 操作模式切換 Tab -->
+            <div class="grid grid-cols-3 border-b border-slate-200 bg-white text-xs font-bold">
+                <button id="modeBtn-buy" onclick="setTradeMode('buy')" class="py-3 text-blue-600 border-b-2 border-blue-600 cursor-pointer">買入代幣</button>
+                <button id="modeBtn-sell" onclick="setTradeMode('sell')" class="py-3 text-slate-500 hover:text-slate-800 cursor-pointer">賣出代幣</button>
+                <button id="modeBtn-swap" onclick="setTradeMode('swap')" class="py-3 text-slate-500 hover:text-slate-800 cursor-pointer">代幣互換</button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- 模式 1：買入 -->
+                <div id="tradePanel-buy" class="space-y-3">
+                    <div class="flex justify-between text-xs text-slate-500">
+                        <span>大廳可購買代幣數：<strong id="buyAvailableSpan" class="text-slate-800">0</strong> 枚</span>
+                        <span>我的現金：<strong id="buyCashSpan" class="text-emerald-600">$0</strong></span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">購買數量 (枚)</label>
+                        <div class="flex items-center gap-2">
+                            <input id="buyQtyInput" type="number" min="1" value="1" oninput="updateTradeSummary()" 
+                                class="flex-1 px-3.5 py-2 text-base font-bold border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                            <button type="button" onclick="setMaxBuyQty()" class="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">最大數量</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl flex justify-between items-center">
+                        <span class="text-xs text-slate-600">應付總金額 (直接匯給賣家)</span>
+                        <span id="buyTotalCost" class="text-lg font-black text-blue-600">$0</span>
+                    </div>
+                    <button onclick="executeBuy()" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-md cursor-pointer">
+                        確認買入代幣
+                    </button>
+                </div>
+
+                <!-- 模式 2：賣出 -->
+                <div id="tradePanel-sell" class="hidden space-y-3">
+                    <div class="flex justify-between text-xs text-slate-500">
+                        <span>我持有的代幣數：<strong id="sellOwnedSpan" class="text-slate-800">0</strong> 枚</span>
+                        <span>當前單枚回收價：<strong id="sellUnitSpan" class="text-emerald-600">$0</strong></span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">賣出數量 (枚)</label>
+                        <div class="flex items-center gap-2">
+                            <input id="sellQtyInput" type="number" min="1" value="1" oninput="updateTradeSummary()" 
+                                class="flex-1 px-3.5 py-2 text-base font-bold border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                            <button type="button" onclick="setMaxSellQty()" class="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer">全部賣出</button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl flex justify-between items-center">
+                        <span class="text-xs text-slate-600">預計獲得現金</span>
+                        <span id="sellTotalGain" class="text-lg font-black text-emerald-600">$0</span>
+                    </div>
+                    <button onclick="executeSell()" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm rounded-xl shadow-md cursor-pointer">
+                        確認賣出換取現金
+                    </button>
+                </div>
+
+                <!-- 模式 3：跨資產代幣互換 -->
+                <div id="tradePanel-swap" class="hidden space-y-3">
+                    <p class="text-xs text-slate-500">使用你手上的其他商品代幣，依照即時市價等值兌換此商品的代幣。</p>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">選擇你要支付的持有代幣</label>
+                        <select id="swapSourceSelect" onchange="updateSwapCalculation()" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-xl bg-white">
+                            <!-- 動態生成 -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">支付數量 (枚)</label>
+                        <input id="swapPayQtyInput" type="number" min="1" value="1" oninput="updateSwapCalculation()" 
+                            class="w-full px-3.5 py-2 text-sm font-bold border border-slate-300 rounded-xl">
+                    </div>
+                    <div id="swapResultBox" class="bg-indigo-50 border border-indigo-100 p-3 rounded-xl text-xs text-indigo-900 space-y-1">
+                        <!-- 動態顯示換算結果 -->
+                    </div>
+                    <button onclick="executeSwap()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md cursor-pointer">
+                        確認執行代幣互換
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Toast 訊息提示框 ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== 多人連線與即時交易核心 ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, doc, getDoc, setDoc, updateDoc,
+            collection, onSnapshot, addDoc, runTransaction, getDocs
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. 初始化環境變數與大廳房號
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'rwa-multiplayer-dex';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        let roomCode = urlParams.get('room') || 'MAIN';
+        roomCode = roomCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'MAIN';
+
+        function getShareableLobbyUrl() {
+            const { protocol, origin, pathname } = window.location;
+            if (protocol === 'blob:') {
+                const cleanOrigin = pathname.startsWith('http') ? pathname.split('?')[0] : origin;
+                return `${cleanOrigin}?room=${roomCode}`;
+            }
+            return `${origin}${pathname}?room=${roomCode}`;
+        }
+
+        let app, db, auth;
+        let useLocalFallback = false;
+        let broadcastChannel = null;
+        let currentUser = null;
+        let myProfile = null;
+        let assetsList = [];
+        let playersList = [];
+        let historyList = [];
+        let selectedCategory = '全部';
+        let activeTradeAssetId = null;
+        let activeTradeMode = 'buy';
+        let lastAnnouncedHistoryId = null;
+
+        const LOCAL_KEYS = {
+            assets: `rwa_local_assets_${roomCode}`,
+            players: `rwa_local_players_${roomCode}`,
+            history: `rwa_local_history_${roomCode}`
+        };
+
+        // 預設示範商品
+        const SEED_ASSETS = [
+            {
+                name: '限定親簽明星小卡',
+                category: '明星小卡',
+                image: 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=400&q=80',
+                marketValue: 200,
+                totalTokens: 20,
+                availableTokens: 20,
+                creatorName: '官方展示中心',
+                creatorVirtualId: '#RWA-0001',
+                creatorUid: 'system-seed',
+                createdAt: Date.now() - 30000
+            },
+            {
+                name: 'Air Jordan 1 復古高筒限量款',
+                category: '限量球鞋',
+                image: 'https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=400&q=80',
+                marketValue: 1200,
+                totalTokens: 24,
+                availableTokens: 24,
+                creatorName: '球鞋收藏家',
+                creatorVirtualId: '#RWA-0002',
+                creatorUid: 'system-seed',
+                createdAt: Date.now() - 20000
+            },
+            {
+                name: 'BE@RBRICK 400% 聯名藝術公仔',
+                category: '潮流公仔',
+                image: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=400&q=80',
+                marketValue: 800,
+                totalTokens: 16,
+                availableTokens: 16,
+                creatorName: '潮玩實驗室',
+                creatorVirtualId: '#RWA-0003',
+                creatorUid: 'system-seed',
+                createdAt: Date.now() - 10000
+            }
+        ];
+
+        // 隨機產生 #RWA-XXXX 虛擬編號
+        function generateRandomVirtualId() {
+            const num = Math.floor(1000 + Math.random() * 9000);
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+            const letter = chars[Math.floor(Math.random() * chars.length)];
+            return `#RWA-${letter}${num}`;
+        }
+
+        // 取得 Firestore 路徑
+        const getAssetsCol = () => collection(db, 'artifacts', appId, 'public', 'data', `rooms_${roomCode}_assets`);
+        const getAssetDoc = (id) => doc(db, 'artifacts', appId, 'public', 'data', `rooms_${roomCode}_assets`, id);
+        const getPlayersCol = () => collection(db, 'artifacts', appId, 'public', 'data', `rooms_${roomCode}_players`);
+        const getPlayerDoc = (uid) => doc(db, 'artifacts', appId, 'public', 'data', `rooms_${roomCode}_players`, uid);
+        const getHistoryCol = () => collection(db, 'artifacts', appId, 'public', 'data', `rooms_${roomCode}_history`);
+
+        async function pushGlobalHistory(type, detail, amount) {
+            if (!currentUser) return;
+            const entry = {
+                type,
+                detail,
+                amount,
+                createdAt: Date.now()
+            };
+            if (useLocalFallback) {
+                const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.history) || '[]');
+                list.unshift({ id: 'hist_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...entry });
+                localStorage.setItem(LOCAL_KEYS.history, JSON.stringify(list.slice(0, 50)));
+                syncFromLocalStorage();
+                broadcastChannel && broadcastChannel.postMessage({ type: 'SYNC' });
+                return;
+            }
+            try {
+                await addDoc(getHistoryCol(), entry);
+            } catch (err) {
+                console.error('寫入紀錄失敗:', err);
+            }
+        }
+
+        // ==================== 本機跨分頁同步引擎 (備援模式) ====================
+        function syncFromLocalStorage() {
+            const rawAssets = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+            const rawPlayers = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+            const rawHistory = JSON.parse(localStorage.getItem(LOCAL_KEYS.history) || '[]');
+
+            rawAssets.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            assetsList = rawAssets;
+
+            const pArr = Object.values(rawPlayers);
+            pArr.sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+            playersList = pArr;
+
+            if (currentUser && rawPlayers[currentUser.uid]) {
+                const prevCash = myProfile ? myProfile.cash : null;
+                myProfile = rawPlayers[currentUser.uid];
+                if (prevCash !== null && myProfile.cash > prevCash) {
+                    const diff = Math.round((myProfile.cash - prevCash) * 100) / 100;
+                    showToast(`💰 收到款項 +$${diff}！目前餘額 $${myProfile.cash.toLocaleString()}`);
+                }
+            }
+
+            rawHistory.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            historyList = rawHistory.slice(0, 50);
+            if (historyList.length > 0) {
+                const latest = historyList[0];
+                document.getElementById('liveTickerText').textContent = `[${latest.type}] ${latest.detail} (${latest.amount})`;
+            } else {
+                document.getElementById('liveTickerText').textContent = '大廳已連線！快點擊左側「賣家 +」上架你的第一個 RWA 商品吧！';
+            }
+
+            renderOnlinePlayers();
+            renderAll();
+        }
+
+        function enableLocalFallbackMode() {
+            useLocalFallback = true;
+            let tabUid = sessionStorage.getItem(`rwa_tab_uid_${roomCode}`);
+            if (!tabUid) {
+                tabUid = 'local_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                sessionStorage.setItem(`rwa_tab_uid_${roomCode}`, tabUid);
+            }
+            currentUser = { uid: tabUid };
+
+            if ('BroadcastChannel' in window) {
+                broadcastChannel = new BroadcastChannel(`rwa_channel_${roomCode}`);
+                broadcastChannel.onmessage = () => syncFromLocalStorage();
+            }
+            window.addEventListener('storage', (e) => {
+                if (e.key && e.key.includes(roomCode)) syncFromLocalStorage();
+            });
+
+            const existingPlayers = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+            if (existingPlayers[tabUid]) {
+                myProfile = existingPlayers[tabUid];
+                myProfile.lastActive = Date.now();
+                existingPlayers[tabUid] = myProfile;
+                localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(existingPlayers));
+                syncFromLocalStorage();
+            } else {
+                syncFromLocalStorage();
+                document.getElementById('welcomeModal').classList.remove('hidden');
+                document.getElementById('welcomeModal').classList.add('flex');
+            }
+        }
+
+        // ==================== 雲端即時監聽器 ====================
+        function startRealtimeListeners() {
+            onSnapshot(getAssetsCol(), (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                assetsList = list;
+                renderAll();
+            });
+
+            onSnapshot(getPlayersCol(), (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => list.push(docSnap.data()));
+                list.sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+                playersList = list;
+                renderOnlinePlayers();
+            });
+
+            if (currentUser) {
+                onSnapshot(getPlayerDoc(currentUser.uid), (docSnap) => {
+                    if (docSnap.exists()) {
+                        const prevCash = myProfile ? myProfile.cash : null;
+                        myProfile = docSnap.data();
+                        if (prevCash !== null && myProfile.cash > prevCash) {
+                            const diff = Math.round((myProfile.cash - prevCash) * 100) / 100;
+                            showToast(`💰 收到買家付款 +$${diff}！目前餘額 $${myProfile.cash.toLocaleString()}`);
+                        }
+                        renderAll();
+                    }
+                });
+            }
+
+            onSnapshot(getHistoryCol(), (snapshot) => {
+                const list = [];
+                snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                historyList = list.slice(0, 50);
+
+                if (historyList.length > 0) {
+                    const latest = historyList[0];
+                    document.getElementById('liveTickerText').textContent = `[${latest.type}] ${latest.detail} (${latest.amount})`;
+                    if (lastAnnouncedHistoryId && latest.id !== lastAnnouncedHistoryId && latest.type === '賣家上架') {
+                        showToast(`🆕 ${latest.detail}`, 'info');
+                    }
+                    lastAnnouncedHistoryId = latest.id;
+                } else {
+                    document.getElementById('liveTickerText').textContent = '大廳已連線！快點擊左側「賣家 +」上架你的第一個 RWA 商品吧！';
+                }
+                renderHistory();
+            });
+        }
+
+        // ==================== 初始化連線與身分檢查 ====================
+        async function initMultiplayer() {
+            document.getElementById('roomCodeFooter').textContent = roomCode;
+            document.getElementById('inviteRoomCode').textContent = roomCode;
+
+            if (!firebaseConfig || !firebaseConfig.apiKey) {
+                enableLocalFallbackMode();
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                if (!currentUser) throw new Error('匿名登入失敗');
+
+                const playerRef = getPlayerDoc(currentUser.uid);
+                const playerSnap = await getDoc(playerRef);
+
+                if (playerSnap.exists()) {
+                    myProfile = playerSnap.data();
+                    await updateDoc(playerRef, { lastActive: Date.now() });
+                    startRealtimeListeners();
+                } else {
+                    document.getElementById('welcomeModal').classList.remove('hidden');
+                    document.getElementById('welcomeModal').classList.add('flex');
+                    startRealtimeListeners();
+                }
+            } catch (err) {
+                console.warn('雲端連線失敗，自動切換為本機即時大廳模式:', err);
+                enableLocalFallbackMode();
+            }
+        }
+
+        // 處理新玩家輸入暱稱並配發隨機虛擬編號
+        window.handleJoinLobby = async function(e) {
+            e.preventDefault();
+            const nickname = document.getElementById('joinNicknameInput').value.trim();
+            if (!nickname) {
+                showToast('請先輸入你的玩家暱稱！', 'error');
+                return;
+            }
+
+            if (!currentUser) {
+                enableLocalFallbackMode();
+            }
+
+            const btn = document.getElementById('joinSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = '正在配發虛擬編號...';
+
+            try {
+                const virtualId = generateRandomVirtualId();
+                const newProfile = {
+                    uid: currentUser.uid,
+                    nickname,
+                    virtualId,
+                    cash: 2000,
+                    holdings: {},
+                    redeemedItems: [],
+                    joinedAt: Date.now(),
+                    lastActive: Date.now()
+                };
+
+                if (useLocalFallback) {
+                    const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                    players[currentUser.uid] = newProfile;
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                    myProfile = newProfile;
+
+                    const existingAssets = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    if (existingAssets.length === 0) {
+                        const seeded = SEED_ASSETS.map((s, idx) => ({ id: 'seed_' + idx + '_' + Date.now(), ...s }));
+                        localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(seeded));
+                    }
+                    await pushGlobalHistory('玩家加入', `${nickname} (${virtualId}) 加入了 RWA 模擬交易大廳！`, '+$2,000');
+                    syncFromLocalStorage();
+                } else {
+                    await setDoc(getPlayerDoc(currentUser.uid), newProfile);
+                    myProfile = newProfile;
+
+                    const existingAssets = await getDocs(getAssetsCol());
+                    if (existingAssets.empty) {
+                        for (const seed of SEED_ASSETS) {
+                            await addDoc(getAssetsCol(), seed);
+                        }
+                    }
+                    await pushGlobalHistory('玩家加入', `${nickname} (${virtualId}) 加入了 RWA 模擬交易大廳！`, '+$2,000');
+                }
+
+                try {
+                    if (window.location.protocol !== 'blob:' && !new URLSearchParams(window.location.search).get('room')) {
+                        window.history.replaceState({}, '', `?room=${roomCode}`);
+                    }
+                } catch (_) {}
+
+                document.getElementById('welcomeModal').classList.add('hidden');
+                document.getElementById('welcomeModal').classList.remove('flex');
+                renderAll();
+                showToast(`歡迎 ${nickname}！你的專屬虛擬編號為 ${virtualId}`);
+            } catch (err) {
+                console.error(err);
+                showToast('加入大廳失敗，請稍後再試', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '領取虛擬編號並進入交易大廳 →';
+            }
+        };
+
+        // ==================== QR Code 邀請視窗 ====================
+        window.openInviteModal = function() {
+            const shareUrl = getShareableLobbyUrl();
+            document.getElementById('shareUrlInput').value = shareUrl;
+            const qrApi = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
+            document.getElementById('qrCodeImg').src = qrApi;
+            renderOnlinePlayers();
+            document.getElementById('inviteModal').classList.remove('hidden');
+            document.getElementById('inviteModal').classList.add('flex');
+        };
+
+        window.closeInviteModal = function() {
+            document.getElementById('inviteModal').classList.add('hidden');
+            document.getElementById('inviteModal').classList.remove('flex');
+        };
+
+        window.copyInviteLink = function() {
+            const input = document.getElementById('shareUrlInput');
+            input.select();
+            input.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast('已複製大廳邀請連結！傳給朋友或開新分頁即可加入');
+        };
+
+        function renderOnlinePlayers() {
+            const count = Math.max(1, playersList.length);
+            document.getElementById('onlineCountSidebar').textContent = count;
+            document.getElementById('onlineModalCount').textContent = count;
+
+            const container = document.getElementById('onlinePlayersList');
+            if (playersList.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 py-2">目前僅你一人在線，快分享 QR Code 邀請大家吧！</p>`;
+                return;
+            }
+            container.innerHTML = playersList.map(p => {
+                const isMe = currentUser && p.uid === currentUser.uid;
+                return `
+                    <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-100 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            <span class="font-bold text-slate-800">${escapeHtml(p.nickname)}</span>
+                            ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded font-bold">你</span>' : ''}
+                        </div>
+                        <span class="font-mono font-bold text-slate-500">${escapeHtml(p.virtualId)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 工具函式 ====================
+        function getUnitPrice(asset) {
+            return Number((asset.marketValue / asset.totalTokens).toFixed(2));
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str || '';
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : type === 'info'
+                ? 'bg-slate-800 text-white'
+                : 'bg-emerald-600 text-white';
+
+            toast.className = `${colors} px-4 py-3 rounded-2xl shadow-lg text-xs font-bold flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 max-w-sm`;
+            toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        // ==================== 資金儲值與市場波動 ====================
+        window.topUpCash = async function() {
+            if (!currentUser || !myProfile) return;
+            const newCash = Math.round((myProfile.cash + 500) * 100) / 100;
+            if (useLocalFallback) {
+                const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                if (players[currentUser.uid]) {
+                    players[currentUser.uid].cash = newCash;
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                }
+            } else {
+                await updateDoc(getPlayerDoc(currentUser.uid), { cash: newCash });
+            }
+            await pushGlobalHistory('資金儲值', `${myProfile.nickname} (${myProfile.virtualId}) 儲值了 $500 模擬資金`, '+$500');
+            showToast('成功儲值 $500 模擬資金！');
+        };
+
+        window.simulateMarketFluctuation = async function() {
+            if (!currentUser || assetsList.length === 0) return;
+            if (useLocalFallback) {
+                const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                list.forEach(asset => {
+                    if (asset.redeemedBy) return;
+                    const changeRatio = 1 + (Math.random() * 0.30 - 0.12);
+                    asset.marketValue = Math.max(asset.totalTokens, Math.round(asset.marketValue * changeRatio));
+                });
+                localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+            } else {
+                for (const asset of assetsList) {
+                    if (asset.redeemedBy) continue;
+                    const changeRatio = 1 + (Math.random() * 0.30 - 0.12);
+                    const newVal = Math.max(asset.totalTokens, Math.round(asset.marketValue * changeRatio));
+                    await updateDoc(getAssetDoc(asset.id), { marketValue: newVal });
+                }
+            }
+            await pushGlobalHistory('市場波動', `${myProfile?.nickname || '系統'} 觸發了全場行情波動，所有商品市價已更新！`, '市價變動');
+            showToast('全大廳商品市價與代幣單價已更新 📈', 'info');
+        };
+
+        // ==================== 分頁與篩選切換 ====================
+        window.switchTab = function(tabName) {
+            ['hall', 'portfolio', 'history'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition cursor-pointer flex items-center gap-1';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer flex items-center gap-1';
+                }
+            });
+            renderAll();
+        };
+
+        window.setCategory = function(cat) {
+            selectedCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                const isMatch = (cat === '全部' && btn.textContent.includes('全部')) || btn.textContent.includes(cat);
+                btn.className = isMatch
+                    ? 'cat-btn active px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition cursor-pointer whitespace-nowrap'
+                    : 'cat-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer whitespace-nowrap';
+            });
+            renderHall();
+        };
+
+        // ==================== 賣家上架鑄造邏輯 (賣家 +) ====================
+        window.openSellerModal = function() {
+            if (!myProfile) {
+                document.getElementById('welcomeModal').classList.remove('hidden');
+                document.getElementById('welcomeModal').classList.add('flex');
+                return;
+            }
+            document.getElementById('sellerModal').classList.remove('hidden');
+            document.getElementById('sellerModal').classList.add('flex');
+            recalcTokens('market');
+        };
+
+        window.closeSellerModal = function() {
+            document.getElementById('sellerModal').classList.add('hidden');
+            document.getElementById('sellerModal').classList.remove('flex');
+        };
+
+        window.setPresetImage = function(url, cat) {
+            document.getElementById('previewImg').src = url;
+            document.getElementById('newAssetCategory').value = cat;
+        };
+
+        // 圖片壓縮處理
+        window.handleImageUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 420;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > maxSize) {
+                        h = Math.round((h * maxSize) / w);
+                        w = maxSize;
+                    } else if (h > maxSize) {
+                        w = Math.round((w * maxSize) / h);
+                        h = maxSize;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    document.getElementById('previewImg').src = canvas.toDataURL('image/jpeg', 0.78);
+                    showToast('商品圖片已上傳並最佳化完成！');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.recalcTokens = function(changedField) {
+            const marketInput = document.getElementById('newMarketValue');
+            const priceInput = document.getElementById('newTokenPrice');
+            const supplyInput = document.getElementById('newTotalTokens');
+
+            let market = parseFloat(marketInput.value) || 0;
+            let price = parseFloat(priceInput.value) || 0;
+            let supply = parseInt(supplyInput.value) || 0;
+
+            if (changedField === 'market' && price > 0) {
+                supply = Math.max(2, Math.round(market / price));
+                supplyInput.value = supply;
+            } else if (changedField === 'price' && price > 0) {
+                supply = Math.max(2, Math.round(market / price));
+                supplyInput.value = supply;
+            } else if (changedField === 'supply' && supply > 0) {
+                price = Number((market / supply).toFixed(2));
+                priceInput.value = price;
+            }
+
+            const actualUnit = supply > 0 ? Number((market / supply).toFixed(2)) : 0;
+            const sharePct = supply > 0 ? (100 / supply).toFixed(1) : 0;
+            document.getElementById('tokenFormulaHint').innerHTML =
+                `💡 總價值 <strong>$${market.toLocaleString()}</strong> 將分割為 <strong>${supply} 枚</strong>代幣，每枚 <strong>$${actualUnit}</strong>（每枚代表 ${sharePct}% 實體所有權）。`;
+        };
+
+        window.handleCreateAsset = async function(e) {
+            e.preventDefault();
+            if (!currentUser || !myProfile) return;
+
+            const btn = document.getElementById('createAssetSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = '正在同步至全大廳...';
+
+            try {
+                const name = document.getElementById('newAssetName').value.trim();
+                const category = document.getElementById('newAssetCategory').value;
+                const image = document.getElementById('previewImg').src;
+                const marketValue = parseFloat(document.getElementById('newMarketValue').value);
+                const totalTokens = parseInt(document.getElementById('newTotalTokens').value);
+                const listingMode = document.querySelector('input[name="listingMode"]:checked').value;
+
+                if (!name || marketValue <= 0 || totalTokens < 2) {
+                    showToast('請填寫正確的商品名稱、市價與代幣數量（至少 2 枚）', 'error');
+                    return;
+                }
+
+                let availableTokens = totalTokens;
+                let keptTokens = 0;
+                if (listingMode === 'keepHalf') {
+                    keptTokens = Math.floor(totalTokens / 2);
+                    availableTokens = totalTokens - keptTokens;
+                }
+
+                const newAssetObj = {
+                    name,
+                    category,
+                    image,
+                    marketValue,
+                    totalTokens,
+                    availableTokens,
+                    creatorName: myProfile.nickname,
+                    creatorVirtualId: myProfile.virtualId,
+                    creatorUid: currentUser.uid,
+                    createdAt: Date.now()
+                };
+
+                if (useLocalFallback) {
+                    const newId = 'asset_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                    const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    list.unshift({ id: newId, ...newAssetObj });
+                    localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+
+                    if (keptTokens > 0) {
+                        const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                        if (players[currentUser.uid]) {
+                            players[currentUser.uid].holdings = { ...(players[currentUser.uid].holdings || {}), [newId]: keptTokens };
+                            localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                        }
+                    }
+                } else {
+                    const docRef = await addDoc(getAssetsCol(), newAssetObj);
+                    if (keptTokens > 0) {
+                        const updatedHoldings = { ...(myProfile.holdings || {}), [docRef.id]: keptTokens };
+                        await updateDoc(getPlayerDoc(currentUser.uid), { holdings: updatedHoldings });
+                    }
+                }
+
+                await pushGlobalHistory(
+                    '賣家上架',
+                    `${myProfile.nickname} (${myProfile.virtualId}) 上架了「${name}」，市價 $${marketValue}，發行 ${totalTokens} 枚代幣！`,
+                    `${totalTokens} 枚`
+                );
+
+                closeSellerModal();
+                document.getElementById('sellerForm').reset();
+                showToast(`成功上架「${name}」，全大廳玩家都看得到了！`);
+            } catch (err) {
+                console.error(err);
+                showToast('上架失敗，請檢查網路後重試', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '確認鑄造並上架大廳';
+            }
+        };
+
+        // ==================== 交易彈窗 (買入 / 賣出 / 互換) ====================
+        window.openTradeModal = function(assetId, defaultMode = 'buy') {
+            if (!myProfile) {
+                document.getElementById('welcomeModal').classList.remove('hidden');
+                document.getElementById('welcomeModal').classList.add('flex');
+                return;
+            }
+            const asset = assetsList.find(a => a.id === assetId);
+            if (!asset) return;
+
+            activeTradeAssetId = assetId;
+            const unitPrice = getUnitPrice(asset);
+            const myOwned = (myProfile.holdings && myProfile.holdings[assetId]) || 0;
+
+            document.getElementById('tradeAssetImg').src = asset.image;
+            document.getElementById('tradeAssetCat').textContent = asset.category;
+            document.getElementById('tradeAssetTitle').textContent = asset.name;
+            document.getElementById('tradeAssetMeta').textContent = `市價 $${asset.marketValue.toLocaleString()} • 單枚 $${unitPrice} • 賣家 ${asset.creatorName || ''}`;
+
+            document.getElementById('buyAvailableSpan').textContent = asset.availableTokens;
+            document.getElementById('buyCashSpan').textContent = `$${myProfile.cash.toLocaleString()}`;
+            document.getElementById('buyQtyInput').value = asset.availableTokens > 0 ? 1 : 0;
+
+            document.getElementById('sellOwnedSpan').textContent = myOwned;
+            document.getElementById('sellUnitSpan').textContent = `$${unitPrice}`;
+            document.getElementById('sellQtyInput').value = myOwned > 0 ? 1 : 0;
+
+            const swapSelect = document.getElementById('swapSourceSelect');
+            swapSelect.innerHTML = '';
+            const holdings = myProfile.holdings || {};
+            const otherHoldings = Object.entries(holdings).filter(([id, qty]) => id !== assetId && qty > 0);
+            if (otherHoldings.length === 0) {
+                swapSelect.innerHTML = `<option value="">(目前沒有其他商品的代幣可用於互換)</option>`;
+            } else {
+                otherHoldings.forEach(([id, qty]) => {
+                    const srcAsset = assetsList.find(a => a.id === id);
+                    if (srcAsset) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = `${srcAsset.name} (持有 ${qty} 枚，單價 $${getUnitPrice(srcAsset)})`;
+                        swapSelect.appendChild(opt);
+                    }
+                });
+            }
+
+            setTradeMode(defaultMode);
+            updateTradeSummary();
+            updateSwapCalculation();
+
+            document.getElementById('tradeModal').classList.remove('hidden');
+            document.getElementById('tradeModal').classList.add('flex');
+        };
+
+        window.closeTradeModal = function() {
+            document.getElementById('tradeModal').classList.add('hidden');
+            document.getElementById('tradeModal').classList.remove('flex');
+            activeTradeAssetId = null;
+        };
+
+        window.setTradeMode = function(mode) {
+            activeTradeMode = mode;
+            ['buy', 'sell', 'swap'].forEach(m => {
+                document.getElementById(`tradePanel-${m}`).classList.toggle('hidden', m !== mode);
+                const btn = document.getElementById(`modeBtn-${m}`);
+                btn.className = m === mode
+                    ? 'py-3 text-blue-600 border-b-2 border-blue-600 cursor-pointer'
+                    : 'py-3 text-slate-500 hover:text-slate-800 cursor-pointer';
+            });
+        };
+
+        window.setMaxBuyQty = function() {
+            const asset = assetsList.find(a => a.id === activeTradeAssetId);
+            if (!asset || !myProfile) return;
+            const unitPrice = getUnitPrice(asset);
+            const maxAffordable = Math.floor(myProfile.cash / unitPrice);
+            const maxQty = Math.min(asset.availableTokens, maxAffordable);
+            document.getElementById('buyQtyInput').value = Math.max(0, maxQty);
+            updateTradeSummary();
+        };
+
+        window.setMaxSellQty = function() {
+            if (!myProfile) return;
+            const myOwned = (myProfile.holdings && myProfile.holdings[activeTradeAssetId]) || 0;
+            document.getElementById('sellQtyInput').value = myOwned;
+            updateTradeSummary();
+        };
+
+        window.updateTradeSummary = function() {
+            const asset = assetsList.find(a => a.id === activeTradeAssetId);
+            if (!asset) return;
+            const unitPrice = getUnitPrice(asset);
+            const buyQty = Math.max(0, parseInt(document.getElementById('buyQtyInput').value) || 0);
+            const sellQty = Math.max(0, parseInt(document.getElementById('sellQtyInput').value) || 0);
+
+            document.getElementById('buyTotalCost').textContent = `$${(buyQty * unitPrice).toLocaleString()}`;
+            document.getElementById('sellTotalGain').textContent = `$${(sellQty * unitPrice).toLocaleString()}`;
+        };
+
+        window.updateSwapCalculation = function() {
+            const targetAsset = assetsList.find(a => a.id === activeTradeAssetId);
+            const sourceId = document.getElementById('swapSourceSelect').value;
+            const payQty = Math.max(0, parseInt(document.getElementById('swapPayQtyInput').value) || 0);
+            const resultBox = document.getElementById('swapResultBox');
+
+            if (!targetAsset || !sourceId || !myProfile) {
+                resultBox.innerHTML = `<p>請先在交易大廳買入其他商品代幣，即可在此跨商品互換！</p>`;
+                return;
+            }
+            const sourceAsset = assetsList.find(a => a.id === sourceId);
+            if (!sourceAsset) return;
+
+            const sourceUnit = getUnitPrice(sourceAsset);
+            const targetUnit = getUnitPrice(targetAsset);
+            const totalValue = payQty * sourceUnit;
+            const receivableTokens = Math.floor(totalValue / targetUnit);
+            const remainderCash = Number((totalValue - receivableTokens * targetUnit).toFixed(2));
+
+            resultBox.innerHTML = `
+                <p>支付價值：<strong>${payQty} 枚</strong> × $${sourceUnit} = <strong>$${totalValue}</strong></p>
+                <p>可換得目標代幣：<strong>${receivableTokens} 枚</strong>「${escapeHtml(targetAsset.name)}」</p>
+                <p class="text-[11px] text-indigo-700">找零退回現金帳戶：<strong>$${remainderCash}</strong></p>
+            `;
+        };
+
+        // 買入代幣 (支援跨分頁與雲端雙模式)
+        window.executeBuy = async function() {
+            if (!currentUser || !myProfile || !activeTradeAssetId) return;
+            const qty = parseInt(document.getElementById('buyQtyInput').value);
+            if (!qty || qty <= 0) return showToast('請輸入有效的購買數量', 'error');
+
+            try {
+                let boughtAssetName = '';
+                let sellerName = '';
+                let totalCost = 0;
+                let reachedFull = false;
+
+                if (useLocalFallback) {
+                    const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                    const assetData = list.find(a => a.id === activeTradeAssetId);
+                    const buyerData = players[currentUser.uid];
+                    if (!assetData || !buyerData) throw new Error('商品或帳戶資料不存在');
+                    if (assetData.redeemedBy) throw new Error('此商品已被兌換實體下架');
+                    if (qty > assetData.availableTokens) throw new Error(`大廳剩餘代幣不足（僅剩 ${assetData.availableTokens} 枚）`);
+
+                    const unitPrice = Number((assetData.marketValue / assetData.totalTokens).toFixed(2));
+                    totalCost = Math.round(qty * unitPrice * 100) / 100;
+                    if (totalCost > buyerData.cash) throw new Error('可用資金餘額不足！');
+
+                    assetData.availableTokens -= qty;
+                    buyerData.cash = Math.round((buyerData.cash - totalCost) * 100) / 100;
+                    buyerData.holdings = { ...(buyerData.holdings || {}) };
+                    buyerData.holdings[activeTradeAssetId] = (buyerData.holdings[activeTradeAssetId] || 0) + qty;
+
+                    if (assetData.creatorUid && assetData.creatorUid !== currentUser.uid && players[assetData.creatorUid]) {
+                        players[assetData.creatorUid].cash = Math.round((players[assetData.creatorUid].cash + totalCost) * 100) / 100;
+                    }
+
+                    localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+
+                    boughtAssetName = assetData.name;
+                    sellerName = assetData.creatorName || '賣家';
+                    reachedFull = buyerData.holdings[activeTradeAssetId] >= assetData.totalTokens;
+                } else {
+                    const assetRef = getAssetDoc(activeTradeAssetId);
+                    const buyerRef = getPlayerDoc(currentUser.uid);
+
+                    await runTransaction(db, async (transaction) => {
+                        const assetSnap = await transaction.get(assetRef);
+                        const buyerSnap = await transaction.get(buyerRef);
+
+                        if (!assetSnap.exists() || !buyerSnap.exists()) {
+                            throw new Error('商品或帳戶資料不存在');
+                        }
+
+                        const assetData = assetSnap.data();
+                        const buyerData = buyerSnap.data();
+
+                        if (assetData.redeemedBy) throw new Error('此商品已被兌換實體下架');
+                        if (qty > assetData.availableTokens) throw new Error(`大廳剩餘代幣不足（僅剩 ${assetData.availableTokens} 枚）`);
+
+                        const unitPrice = Number((assetData.marketValue / assetData.totalTokens).toFixed(2));
+                        totalCost = Math.round(qty * unitPrice * 100) / 100;
+
+                        if (totalCost > buyerData.cash) throw new Error('可用資金餘額不足！');
+
+                        let sellerSnap = null;
+                        const hasRealSeller = assetData.creatorUid && assetData.creatorUid !== 'system-seed' && assetData.creatorUid !== currentUser.uid;
+                        if (hasRealSeller) {
+                            sellerSnap = await transaction.get(getPlayerDoc(assetData.creatorUid));
+                        }
+
+                        transaction.update(assetRef, {
+                            availableTokens: assetData.availableTokens - qty
+                        });
+
+                        const buyerHoldings = { ...(buyerData.holdings || {}) };
+                        buyerHoldings[activeTradeAssetId] = (buyerHoldings[activeTradeAssetId] || 0) + qty;
+                        transaction.update(buyerRef, {
+                            cash: Math.round((buyerData.cash - totalCost) * 100) / 100,
+                            holdings: buyerHoldings
+                        });
+
+                        if (sellerSnap && sellerSnap.exists()) {
+                            const sellerData = sellerSnap.data();
+                            transaction.update(getPlayerDoc(assetData.creatorUid), {
+                                cash: Math.round((sellerData.cash + totalCost) * 100) / 100
+                            });
+                        }
+
+                        boughtAssetName = assetData.name;
+                        sellerName = assetData.creatorName || '賣家';
+                        reachedFull = buyerHoldings[activeTradeAssetId] >= assetData.totalTokens;
+                    });
+                }
+
+                await pushGlobalHistory(
+                    '買入成交',
+                    `${myProfile.nickname} (${myProfile.virtualId}) 向 ${sellerName} 買入 ${qty} 枚「${boughtAssetName}」代幣`,
+                    `$${totalCost}`
+                );
+
+                closeTradeModal();
+                if (reachedFull) {
+                    showToast(`🎉 恭喜集滿 100%「${boughtAssetName}」代幣！現在可以兌換實體商品了！`);
+                } else {
+                    showToast(`成功買入 ${qty} 枚「${boughtAssetName}」代幣！`);
+                }
+            } catch (err) {
+                showToast(err.message || '購買失敗', 'error');
+            }
+        };
+
+        // 賣出代幣回大廳換取現金
+        window.executeSell = async function() {
+            if (!currentUser || !myProfile || !activeTradeAssetId) return;
+            const qty = parseInt(document.getElementById('sellQtyInput').value);
+            if (!qty || qty <= 0) return showToast('請輸入有效的賣出數量', 'error');
+
+            try {
+                let soldAssetName = '';
+                let totalGain = 0;
+
+                if (useLocalFallback) {
+                    const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                    const assetData = list.find(a => a.id === activeTradeAssetId);
+                    const userData = players[currentUser.uid];
+                    if (!assetData || !userData) throw new Error('資料不存在');
+
+                    const holdings = { ...(userData.holdings || {}) };
+                    const owned = holdings[activeTradeAssetId] || 0;
+                    if (qty > owned) throw new Error('持有的代幣數量不足！');
+
+                    const unitPrice = Number((assetData.marketValue / assetData.totalTokens).toFixed(2));
+                    totalGain = Math.round(qty * unitPrice * 100) / 100;
+
+                    holdings[activeTradeAssetId] = owned - qty;
+                    if (holdings[activeTradeAssetId] <= 0) delete holdings[activeTradeAssetId];
+
+                    assetData.availableTokens += qty;
+                    userData.cash = Math.round((userData.cash + totalGain) * 100) / 100;
+                    userData.holdings = holdings;
+
+                    localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                    soldAssetName = assetData.name;
+                } else {
+                    const assetRef = getAssetDoc(activeTradeAssetId);
+                    const sellerRef = getPlayerDoc(currentUser.uid);
+
+                    await runTransaction(db, async (transaction) => {
+                        const assetSnap = await transaction.get(assetRef);
+                        const userSnap = await transaction.get(sellerRef);
+                        if (!assetSnap.exists() || !userSnap.exists()) throw new Error('資料不存在');
+
+                        const assetData = assetSnap.data();
+                        const userData = userSnap.data();
+                        const holdings = { ...(userData.holdings || {}) };
+                        const owned = holdings[activeTradeAssetId] || 0;
+
+                        if (qty > owned) throw new Error('持有的代幣數量不足！');
+
+                        const unitPrice = Number((assetData.marketValue / assetData.totalTokens).toFixed(2));
+                        totalGain = Math.round(qty * unitPrice * 100) / 100;
+
+                        holdings[activeTradeAssetId] = owned - qty;
+                        if (holdings[activeTradeAssetId] <= 0) delete holdings[activeTradeAssetId];
+
+                        transaction.update(assetRef, {
+                            availableTokens: assetData.availableTokens + qty
+                        });
+
+                        transaction.update(sellerRef, {
+                            cash: Math.round((userData.cash + totalGain) * 100) / 100,
+                            holdings
+                        });
+
+                        soldAssetName = assetData.name;
+                    });
+                }
+
+                await pushGlobalHistory(
+                    '賣出代幣',
+                    `${myProfile.nickname} (${myProfile.virtualId}) 賣出 ${qty} 枚「${soldAssetName}」代幣回大廳`,
+                    `+$${totalGain}`
+                );
+
+                closeTradeModal();
+                showToast(`成功賣出 ${qty} 枚代幣，獲得 $${totalGain} 現金！`);
+            } catch (err) {
+                showToast(err.message || '賣出失敗', 'error');
+            }
+        };
+
+        // 跨商品代幣互換
+        window.executeSwap = async function() {
+            if (!currentUser || !myProfile || !activeTradeAssetId) return;
+            const sourceId = document.getElementById('swapSourceSelect').value;
+            const payQty = parseInt(document.getElementById('swapPayQtyInput').value);
+
+            if (!sourceId || !payQty || payQty <= 0) return showToast('請選擇有效的互換代幣與數量', 'error');
+
+            try {
+                let sourceName = '';
+                let targetName = '';
+                let receiveQty = 0;
+
+                if (useLocalFallback) {
+                    const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                    const sourceData = list.find(a => a.id === sourceId);
+                    const targetData = list.find(a => a.id === activeTradeAssetId);
+                    const userData = players[currentUser.uid];
+                    if (!sourceData || !targetData || !userData) throw new Error('資產資料讀取失敗');
+
+                    const holdings = { ...(userData.holdings || {}) };
+                    const owned = holdings[sourceId] || 0;
+                    if (payQty > owned) throw new Error('來源代幣持有數量不足！');
+
+                    const sourceUnit = Number((sourceData.marketValue / sourceData.totalTokens).toFixed(2));
+                    const targetUnit = Number((targetData.marketValue / targetData.totalTokens).toFixed(2));
+                    const payValue = payQty * sourceUnit;
+                    receiveQty = Math.floor(payValue / targetUnit);
+
+                    if (receiveQty <= 0) throw new Error('支付總價值不足以兌換 1 枚目標代幣！');
+                    if (receiveQty > targetData.availableTokens) throw new Error('目標商品在大廳的可換代幣數不足！');
+
+                    const remainderCash = Math.round((payValue - receiveQty * targetUnit) * 100) / 100;
+
+                    holdings[sourceId] = owned - payQty;
+                    if (holdings[sourceId] <= 0) delete holdings[sourceId];
+                    holdings[activeTradeAssetId] = (holdings[activeTradeAssetId] || 0) + receiveQty;
+
+                    sourceData.availableTokens += payQty;
+                    targetData.availableTokens -= receiveQty;
+                    userData.cash = Math.round((userData.cash + remainderCash) * 100) / 100;
+                    userData.holdings = holdings;
+
+                    localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                    sourceName = sourceData.name;
+                    targetName = targetData.name;
+                } else {
+                    await runTransaction(db, async (transaction) => {
+                        const sourceRef = getAssetDoc(sourceId);
+                        const targetRef = getAssetDoc(activeTradeAssetId);
+                        const userRef = getPlayerDoc(currentUser.uid);
+
+                        const [sourceSnap, targetSnap, userSnap] = await Promise.all([
+                            transaction.get(sourceRef),
+                            transaction.get(targetRef),
+                            transaction.get(userRef)
+                        ]);
+
+                        if (!sourceSnap.exists() || !targetSnap.exists() || !userSnap.exists()) {
+                            throw new Error('資產資料讀取失敗');
+                        }
+
+                        const sourceData = sourceSnap.data();
+                        const targetData = targetSnap.data();
+                        const userData = userSnap.data();
+                        const holdings = { ...(userData.holdings || {}) };
+                        const owned = holdings[sourceId] || 0;
+
+                        if (payQty > owned) throw new Error('來源代幣持有數量不足！');
+
+                        const sourceUnit = Number((sourceData.marketValue / sourceData.totalTokens).toFixed(2));
+                        const targetUnit = Number((targetData.marketValue / targetData.totalTokens).toFixed(2));
+                        const payValue = payQty * sourceUnit;
+                        receiveQty = Math.floor(payValue / targetUnit);
+
+                        if (receiveQty <= 0) throw new Error('支付總價值不足以兌換 1 枚目標代幣！');
+                        if (receiveQty > targetData.availableTokens) throw new Error('目標商品在大廳的可換代幣數不足！');
+
+                        const remainderCash = Math.round((payValue - receiveQty * targetUnit) * 100) / 100;
+
+                        holdings[sourceId] = owned - payQty;
+                        if (holdings[sourceId] <= 0) delete holdings[sourceId];
+                        holdings[activeTradeAssetId] = (holdings[activeTradeAssetId] || 0) + receiveQty;
+
+                        transaction.update(sourceRef, { availableTokens: sourceData.availableTokens + payQty });
+                        transaction.update(targetRef, { availableTokens: targetData.availableTokens - receiveQty });
+                        transaction.update(userRef, {
+                            cash: Math.round((userData.cash + remainderCash) * 100) / 100,
+                            holdings
+                        });
+
+                        sourceName = sourceData.name;
+                        targetName = targetData.name;
+                    });
+                }
+
+                await pushGlobalHistory(
+                    '代幣互換',
+                    `${myProfile.nickname} (${myProfile.virtualId}) 用 ${payQty} 枚「${sourceName}」互換獲得 ${receiveQty} 枚「${targetName}」`,
+                    `${receiveQty} 枚`
+                );
+
+                closeTradeModal();
+                showToast(`互換成功！獲得 ${receiveQty} 枚「${targetName}」代幣！`);
+            } catch (err) {
+                showToast(err.message || '互換失敗', 'error');
+            }
+        };
+
+        // ==================== 100% 兌換實體商品 ====================
+        window.redeemPhysicalAsset = async function(assetId) {
+            if (!currentUser || !myProfile) return;
+            const asset = assetsList.find(a => a.id === assetId);
+            if (!asset) return;
+
+            const holdings = { ...(myProfile.holdings || {}) };
+            const owned = holdings[assetId] || 0;
+
+            if (owned < asset.totalTokens) {
+                return showToast(`需要集滿全部 ${asset.totalTokens} 枚代幣才能兌換實體商品！`, 'error');
+            }
+
+            try {
+                delete holdings[assetId];
+                const now = new Date();
+                const dateStr = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+
+                const redeemedItems = [
+                    {
+                        name: asset.name,
+                        category: asset.category,
+                        image: asset.image,
+                        marketValue: asset.marketValue,
+                        redeemedAt: dateStr
+                    },
+                    ...(myProfile.redeemedItems || [])
+                ];
+
+                if (useLocalFallback) {
+                    const list = JSON.parse(localStorage.getItem(LOCAL_KEYS.assets) || '[]');
+                    const players = JSON.parse(localStorage.getItem(LOCAL_KEYS.players) || '{}');
+                    const targetAsset = list.find(a => a.id === assetId);
+                    if (targetAsset) {
+                        targetAsset.redeemedBy = `${myProfile.nickname} (${myProfile.virtualId})`;
+                        targetAsset.availableTokens = 0;
+                    }
+                    if (players[currentUser.uid]) {
+                        players[currentUser.uid].holdings = holdings;
+                        players[currentUser.uid].redeemedItems = redeemedItems;
+                    }
+                    localStorage.setItem(LOCAL_KEYS.assets, JSON.stringify(list));
+                    localStorage.setItem(LOCAL_KEYS.players, JSON.stringify(players));
+                } else {
+                    await updateDoc(getPlayerDoc(currentUser.uid), { holdings, redeemedItems });
+                    await updateDoc(getAssetDoc(assetId), {
+                        redeemedBy: `${myProfile.nickname} (${myProfile.virtualId})`,
+                        availableTokens: 0
+                    });
+                }
+
+                await pushGlobalHistory(
+                    '實體交割',
+                    `🎉 ${myProfile.nickname} (${myProfile.virtualId}) 集滿 100% 代幣，成功兌換實體「${asset.name}」！`,
+                    '實體領取'
+                );
+
+                switchTab('portfolio');
+                showToast(`🎁 兌換成功！「${asset.name}」已存入你的實體收藏保險箱！`);
+            } catch (err) {
+                console.error(err);
+                showToast('實體兌換失敗，請稍後再試', 'error');
+            }
+        };
+
+        // ==================== 畫面渲染函式 ====================
+        function renderSidebar() {
+            if (!myProfile) return;
+            document.getElementById('playerNicknameDisplay').textContent = myProfile.nickname;
+            document.getElementById('playerVirtualIdDisplay').textContent = myProfile.virtualId;
+            document.getElementById('cashBalanceDisplay').textContent = myProfile.cash.toLocaleString();
+
+            const holdings = myProfile.holdings || {};
+            let totalTokens = 0;
+            let totalVal = 0;
+            let redeemableCount = 0;
+            const listEl = document.getElementById('sidebarHoldingsList');
+            listEl.innerHTML = '';
+
+            const entries = Object.entries(holdings).filter(([id, qty]) => qty > 0 && assetsList.some(a => a.id === id));
+
+            if (entries.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">尚未持有任何資產代幣</p>`;
+            } else {
+                entries.forEach(([id, qty]) => {
+                    const asset = assetsList.find(a => a.id === id);
+                    if (!asset) return;
+                    const unitPrice = getUnitPrice(asset);
+                    const val = Math.round(qty * unitPrice * 100) / 100;
+                    totalTokens += qty;
+                    totalVal += val;
+                    const isFull = qty >= asset.totalTokens;
+                    if (isFull) redeemableCount++;
+
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between bg-slate-50 hover:bg-slate-100 p-2 rounded-xl cursor-pointer transition';
+                    item.onclick = () => openTradeModal(id, 'sell');
+                    item.innerHTML = `
+                        <div class="min-w-0 pr-2">
+                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(asset.name)}</p>
+                            <p class="text-[10px] text-slate-500">持有 ${qty}/${asset.totalTokens} 枚 ${isFull ? '✨可兌換' : ''}</p>
+                        </div>
+                        <span class="text-xs font-black text-blue-600 flex-shrink-0">$${val.toLocaleString()}</span>
+                    `;
+                    listEl.appendChild(item);
+                });
+            }
+
+            document.getElementById('totalTokensBadge').textContent = `${totalTokens} 枚`;
+            document.getElementById('portfolioValueDisplay').textContent = `$${Math.round(totalVal).toLocaleString()}`;
+
+            const badge = document.getElementById('redeemableCountBadge');
+            if (redeemableCount > 0) {
+                badge.textContent = redeemableCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        window.renderHall = function() {
+            const grid = document.getElementById('assetGrid');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            grid.innerHTML = '';
+
+            const filtered = assetsList.filter(a => {
+                if (a.redeemedBy) return false;
+                const matchCat = selectedCategory === '全部' || a.category === selectedCategory;
+                const matchKey = !keyword ||
+                    a.name.toLowerCase().includes(keyword) ||
+                    (a.creatorName || '').toLowerCase().includes(keyword) ||
+                    (a.creatorVirtualId || '').toLowerCase().includes(keyword);
+                return matchCat && matchKey;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                        <p class="text-slate-400 text-sm">目前沒有符合條件的資產商品，點擊左側「賣家 +」成為第一位發行人吧！</p>
+                    </div>`;
+                return;
+            }
+
+            const holdings = (myProfile && myProfile.holdings) || {};
+
+            filtered.forEach(asset => {
+                const unitPrice = getUnitPrice(asset);
+                const myOwned = holdings[asset.id] || 0;
+                const ownershipPct = Math.min(100, Math.round((myOwned / asset.totalTokens) * 100));
+                const isFull = myOwned >= asset.totalTokens;
+                const isMine = currentUser && asset.creatorUid === currentUser.uid;
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-3xl border-2 ${isFull ? 'border-emerald-400 ring-2 ring-emerald-100' : 'border-slate-200'} overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between`;
+
+                card.innerHTML = `
+                    <div>
+                        <!-- 方形商品圖片框 -->
+                        <div class="relative aspect-square bg-slate-100 overflow-hidden">
+                            <img src="${asset.image}" alt="${escapeHtml(asset.name)}" 
+                                onerror="this.src='https://placehold.co/400x400/e2e8f0/475569?text=RWA+Asset'"
+                                class="w-full h-full object-cover hover:scale-105 transition duration-300">
+                            <span class="absolute top-3 left-3 px-2.5 py-1 bg-slate-900/80 backdrop-blur-sm text-white text-[11px] font-bold rounded-xl">
+                                ${escapeHtml(asset.category)}
+                            </span>
+                            <span class="absolute top-3 right-3 px-2.5 py-1 ${isMine ? 'bg-indigo-600 text-white' : 'bg-white/95 text-slate-800'} backdrop-blur-sm text-[11px] font-bold rounded-xl shadow-sm">
+                                ${isMine ? '⭐ 我上架的商品' : `賣家: ${escapeHtml(asset.creatorName || '匿名')} (${escapeHtml(asset.creatorVirtualId || '')})`}
+                            </span>
+                            ${myOwned > 0 ? `
+                                <div class="absolute bottom-2.5 left-2.5 right-2.5 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-xl shadow-sm">
+                                    <div class="flex justify-between text-[11px] font-bold mb-1">
+                                        <span class="text-slate-700">我持有 ${myOwned} 枚</span>
+                                        <span class="${isFull ? 'text-emerald-600' : 'text-blue-600'}">${ownershipPct}% 所有權</span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                        <div class="h-full ${isFull ? 'bg-emerald-500' : 'bg-blue-600'} rounded-full" style="width: ${ownershipPct}%"></div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <!-- 卡片文字資訊 (草圖核心欄位: 名稱 / 市價=$ / 代幣數=XX) -->
+                        <div class="p-4 space-y-2.5">
+                            <h3 class="font-black text-slate-900 text-base truncate" title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</h3>
+                            
+                            <div class="bg-slate-50 rounded-2xl p-3 space-y-1.5 border border-slate-100 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-slate-500 font-medium">市價 =</span>
+                                    <span class="font-black text-slate-900 text-sm">$${asset.marketValue.toLocaleString()}</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <span class="text-slate-500 font-medium">單枚代幣價 =</span>
+                                    <span class="font-bold text-blue-600">$${unitPrice} / 枚</span>
+                                </div>
+                                <div class="flex items-center justify-between pt-1 border-t border-slate-200/70">
+                                    <span class="text-slate-500 font-medium">代幣數 =</span>
+                                    <span class="font-black ${asset.availableTokens > 0 ? 'text-emerald-600' : 'text-slate-400'}">
+                                        剩 ${asset.availableTokens} / 共 ${asset.totalTokens} 枚
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作按鈕列 -->
+                    <div class="px-4 pb-4 pt-1 space-y-2">
+                        ${isFull ? `
+                            <button onclick="redeemPhysicalAsset('${asset.id}')" 
+                                class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs rounded-xl shadow-sm cursor-pointer animate-pulse">
+                                🎁 集滿 100%！立即兌換實體商品
+                            </button>
+                        ` : ''}
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="openTradeModal('${asset.id}', 'buy')" 
+                                ${asset.availableTokens <= 0 ? 'disabled' : ''}
+                                class="py-2 px-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+                                ${asset.availableTokens > 0 ? '買入代幣' : '已全數售罄'}
+                            </button>
+                            <button onclick="openTradeModal('${asset.id}', '${myOwned > 0 ? 'sell' : 'swap'}')" 
+                                class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer">
+                                ${myOwned > 0 ? '賣出 / 互換' : '代幣互換'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        };
+
+        function renderPortfolio() {
+            if (!myProfile) return;
+            const holdings = myProfile.holdings || {};
+            const redeemedItems = myProfile.redeemedItems || [];
+
+            const holdingsGrid = document.getElementById('portfolioHoldingsGrid');
+            const vaultGrid = document.getElementById('redeemedVaultGrid');
+            holdingsGrid.innerHTML = '';
+            vaultGrid.innerHTML = '';
+
+            let totalVal = 0;
+            let redeemableCount = 0;
+
+            const entries = Object.entries(holdings).filter(([id, qty]) => qty > 0 && assetsList.some(a => a.id === id));
+
+            if (entries.length === 0) {
+                holdingsGrid.innerHTML = `<p class="col-span-full text-xs text-slate-400 py-6 text-center">目前尚未持有任何代幣，前往交易大廳挑選感興趣的實體資產吧！</p>`;
+            } else {
+                entries.forEach(([id, qty]) => {
+                    const asset = assetsList.find(a => a.id === id);
+                    if (!asset) return;
+                    const unitPrice = getUnitPrice(asset);
+                    const val = Math.round(qty * unitPrice * 100) / 100;
+                    totalVal += val;
+                    const pct = Math.min(100, Math.round((qty / asset.totalTokens) * 100));
+                    const isFull = qty >= asset.totalTokens;
+                    if (isFull) redeemableCount++;
+
+                    const card = document.createElement('div');
+                    card.className = 'border border-slate-200 rounded-2xl p-4 flex items-center gap-4 bg-slate-50/50';
+                    card.innerHTML = `
+                        <img src="${asset.image}" class="w-20 h-20 rounded-xl object-cover flex-shrink-0 border border-slate-200">
+                        <div class="flex-1 min-w-0 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(asset.name)}</h4>
+                                <span class="text-xs font-black text-blue-600">$${val.toLocaleString()}</span>
+                            </div>
+                            <p class="text-xs text-slate-500">持有 <strong>${qty}</strong> / ${asset.totalTokens} 枚 (${pct}%)</p>
+                            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full ${isFull ? 'bg-emerald-500' : 'bg-blue-600'}" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="pt-1 flex flex-wrap gap-2">
+                                ${isFull ? `
+                                    <button onclick="redeemPhysicalAsset('${id}')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg cursor-pointer">
+                                        🎁 兌換實體商品
+                                    </button>
+                                ` : `
+                                    <button onclick="openTradeModal('${id}', 'buy')" class="px-2.5 py-1 bg-blue-600 text-white text-xs font-bold rounded-lg cursor-pointer">
+                                        繼續湊齊 100%
+                                    </button>
+                                `}
+                                <button onclick="openTradeModal('${id}', 'sell')" class="px-2.5 py-1 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded-lg cursor-pointer">
+                                    賣出 / 互換
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    holdingsGrid.appendChild(card);
+                });
+            }
+
+            if (redeemedItems.length === 0) {
+                vaultGrid.innerHTML = `<p class="col-span-full text-xs text-slate-400 py-6 text-center">尚無已交割的實體商品。當你集滿某商品 100% 的代幣後即可在此兌換實體！</p>`;
+            } else {
+                redeemedItems.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'border-2 border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 flex items-center gap-3.5';
+                    card.innerHTML = `
+                        <img src="${item.image}" class="w-16 h-16 rounded-xl object-cover border border-emerald-200">
+                        <div class="min-w-0">
+                            <span class="px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold rounded-md">已實體交割</span>
+                            <h4 class="font-bold text-slate-900 text-sm truncate mt-1">${escapeHtml(item.name)}</h4>
+                            <p class="text-[11px] text-slate-500">交割市值 $${item.marketValue.toLocaleString()}</p>
+                            <p class="text-[10px] text-slate-400">${escapeHtml(item.redeemedAt)}</p>
+                        </div>
+                    `;
+                    vaultGrid.appendChild(card);
+                });
+            }
+
+            document.getElementById('portTotalVal').textContent = `$${Math.round(totalVal).toLocaleString()}`;
+            document.getElementById('portRedeemableCount').textContent = `${redeemableCount} 件`;
+            document.getElementById('portRedeemedCount').textContent = `${redeemedItems.length} 件`;
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('historyList');
+            if (historyList.length === 0) {
+                listEl.innerHTML = `<p class="p-8 text-center text-xs text-slate-400">尚無交易紀錄</p>`;
+                return;
+            }
+            listEl.innerHTML = historyList.map(h => {
+                const d = h.createdAt ? new Date(h.createdAt) : new Date();
+                const timeStr = `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}`;
+                return `
+                    <div class="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="px-2.5 py-1 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg flex-shrink-0">${escapeHtml(h.type)}</span>
+                            <p class="text-xs text-slate-700 truncate">${escapeHtml(h.detail)}</p>
+                        </div>
+                        <div class="text-right flex-shrink-0">
+                            <p class="text-xs font-black text-slate-900">${escapeHtml(h.amount)}</p>
+                            <p class="text-[10px] text-slate-400">${timeStr}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            renderSidebar();
+            renderHall();
+            renderPortfolio();
+            renderHistory();
+        }
+
+        // 啟動多人連線初始化
+        if (document.readyState === 'complete') {
+            initMultiplayer();
+        } else {
+            window.addEventListener('load', initMultiplayer);
+        }
+    </script>
+</body>
+</html>
